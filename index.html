@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025大湾区全运会 AI 助手</title>
+    <style>
+        /* CSS Reset & Basic Styles */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+        /* Chat Container */
+        .chat-container {
+            width: 100%;
+            max-width: 450px; /* 模拟手机宽度 */
+            height: 800px;
+            max-height: 95vh;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .chat-header {
+            background-color: #4a90e2;
+            color: white;
+            padding: 15px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+        .chat-header .status { font-size: 12px; font-weight: normal; margin-left: 10px; opacity: 0.8; }
+
+        /* Message Area */
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #f9f9f9;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Bubbles */
+        .message {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 15px;
+            line-height: 1.4;
+            position: relative;
+            word-wrap: break-word;
+        }
+        .message.ai {
+            align-self: flex-start;
+            background-color: #fff;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-top-left-radius: 2px;
+        }
+        .message.user {
+            align-self: flex-end;
+            background-color: #4a90e2;
+            color: white;
+            border-top-right-radius: 2px;
+        }
+        .message .avatar {
+            position: absolute;
+            top: -20px;
+            font-size: 12px;
+            color: #999;
+        }
+        .ai .avatar { left: 0; }
+        .user .avatar { right: 0; }
+
+        /* Typing Indicator */
+        .typing { font-size: 12px; color: #999; margin-left: 5px; display: none; }
+
+        /* Input Area */
+        .input-area {
+            padding: 15px;
+            border-top: 1px solid #eee;
+            background: #fff;
+            display: flex;
+            gap: 10px;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+            font-size: 15px;
+        }
+        .input-area input:focus { border-color: #4a90e2; }
+        .input-area button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .input-area button:hover { background-color: #357abd; }
+        .input-area button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        全运会 AI 助手
+        <span class="status" id="status-text">在线</span>
+    </div>
+    
+    <div class="chat-messages" id="message-list">
+        <!-- 默认欢迎语 -->
+        <div class="message ai">你好！我是2025年大湾区全运会助手。你可以问我关于赛程、场馆或冠军预测的问题。</div>
+    </div>
+
+    <div class="status-bar" style="padding: 0 20px;">
+        <span class="typing" id="typing-indicator">AI 正在思考...</span>
+    </div>
+
+    <form class="input-area" id="chat-form">
+        <input type="text" id="user-input" placeholder="输入问题，例如：乒乓球男单冠军是谁？" autocomplete="off">
+        <button type="submit" id="send-btn">发送</button>
+    </form>
+</div>
+
+<script>
+    // --- 模拟后端知识库 (Mock Knowledge Base) ---
+    const knowledgeBase = [
+        {
+            keywords: ['乒乓球', '男单', '冠军'],
+            response: "根据目前的预测和积分排名，<b>樊振东</b>和<b>王楚钦</b>是2025年全运会乒乓球男单冠军的有力争夺者。（注：此为模拟数据，实际比赛尚未进行）"
+        },
+        {
+            keywords: ['时间', '什么时候', '日期'],
+            response: "第十五届全国运动会（全运会）将于 <b>2025年11月9日</b> 至 <b>11月21日</b> 举行。"
+        },
+        {
+            keywords: ['地点', '哪里', '城市'],
+            response: "本届全运会由 <b>广东、香港、澳门</b> 三地共同承办，这是全运会历史上首次由多地联合举办。"
+        },
+        {
+            keywords: ['项目', '比赛'],
+            response: "本届全运会设置了包括田径、游泳、乒乓球、羽毛球等在内的30多个大项。"
+        }
+    ];
+
+    // --- DOM 元素 ---
+    const messageList = document.getElementById('message-list');
+    const chatForm = document.getElementById('chat-form');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const typingIndicator = document.getElementById('typing-indicator');
+
+    // --- 核心逻辑 ---
+
+    // 1. 添加消息到界面
+    function addMessage(text, type) {
+        const div = document.createElement('div');
+        div.classList.add('message', type);
+        div.innerHTML = text; // 使用 innerHTML 允许简单的格式化（如加粗）
+        messageList.appendChild(div);
+        scrollToBottom();
+    }
+
+    // 2. 滚动到底部
+    function scrollToBottom() {
+        messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    // 3. 模拟 AI 思考与回复
+    function handleAIResponse(userText) {
+        // 显示“正在输入”
+        typingIndicator.style.display = 'block';
+        sendBtn.disabled = true;
+
+        // 模拟网络延迟 (500ms - 1500ms)
+        const delay = Math.random() * 1000 + 500;
+
+        setTimeout(() => {
+            let reply = "抱歉，我不确定这个问题的答案。你可以试着问我“全运会的时间”或者“乒乓球冠军”。";
+            
+            // 简单的关键词匹配逻辑
+            const lowerText = userText.toLowerCase();
+            
+            // 遍历知识库查找匹配
+            for (const item of knowledgeBase) {
+                // 检查是否包含所有关键词中的任意组合(这里简化为只要命中大部分)
+                // 逻辑：如果 knowledgeBase 中的 keywords 有 50% 以上出现在用户输入中，则命中
+                const matchCount = item.keywords.filter(k => lowerText.includes(k)).length;
+                if (matchCount >= 1 && (matchCount / item.keywords.length) >= 0.3) {
+                    reply = item.response;
+                    break;
+                }
+            }
+
+            // 隐藏“正在输入”，发送回复
+            typingIndicator.style.display = 'none';
+            sendBtn.disabled = false;
+            addMessage(reply, 'ai');
+            userInput.focus(); // 聚焦回输入框
+
+        }, delay);
+    }
+
+    // --- 事件监听 ---
+
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = userInput.value.trim();
+        
+        if (!text) return;
+
+        // 发送用户消息
+        addMessage(text, 'user');
+        userInput.value = '';
+
+        // 触发 AI 回复
+        handleAIResponse(text);
+    });
+
+</script>
+
+</body>
+</html>
